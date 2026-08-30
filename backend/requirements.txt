@@ -1,0 +1,32 @@
+python-dotenv>=1.0.0
+
+# 데이터 변환
+pandas>=2.0.0
+openpyxl>=3.1.0
+
+# 벡터 DB
+psycopg[binary]>=3.1.0
+pgvector>=0.3.0
+langchain-postgres>=0.0.12
+sqlalchemy>=2.0.0
+
+# LLM / Agent (로컬 Ollama)
+langchain>=1.0.0
+langchain-ollama>=0.3.0
+langchain-text-splitters>=0.3.0
+langgraph>=0.2.0
+
+# API
+fastapi>=0.115.0
+uvicorn[standard]>=0.30.0
+
+# 뉴스 검색
+requests>=2.31.0
+
+# ETF 단기 수익률 크롤링
+beautifulsoup4>=4.12.0
+
+# 일반 펀드 단기 수익률 크롤링 — 삼성자산운용은 Cloudflare 봇 차단 뒤에 있어
+# requests로는 안 되고 실제 브라우저(Playwright)로 챌린지를 통과해야 함.
+# 설치 후 `playwright install chromium`까지 한 번 실행해야 브라우저 바이너리가 받아짐.
+playwright>=1.40.0

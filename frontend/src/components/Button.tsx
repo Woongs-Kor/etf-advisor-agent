@@ -1,0 +1,33 @@
+import type { ButtonHTMLAttributes } from 'react'
+
+type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement>
+
+// {component.button-primary} — Action Blue 필 버튼. 시스템 전체에서 유일한 강조색.
+export function PrimaryButton({ className = '', ...props }: ButtonProps) {
+  return (
+    <button
+      className={`font-body text-[17px] rounded-full bg-primary px-[22px] py-[11px] text-white transition-transform active:scale-95 hover:bg-primary-focus disabled:opacity-40 disabled:active:scale-100 ${className}`}
+      {...props}
+    />
+  )
+}
+
+// {component.button-secondary-pill} — 고스트 필 버튼.
+export function SecondaryButton({ className = '', ...props }: ButtonProps) {
+  return (
+    <button
+      className={`font-body text-[17px] rounded-full border border-primary px-[22px] py-[11px] text-primary transition-transform active:scale-95 ${className}`}
+      {...props}
+    />
+  )
+}
+
+// {component.button-dark-utility} — 보조 액션(초기화 등)에 쓰는 다크 유틸리티 버튼.
+export function UtilityButton({ className = '', ...props }: ButtonProps) {
+  return (
+    <button
+      className={`font-body text-[14px] rounded-sm bg-ink px-[15px] py-[8px] text-white transition-transform active:scale-95 ${className}`}
+      {...props}
+    />
+  )
+}
