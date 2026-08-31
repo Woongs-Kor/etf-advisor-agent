@@ -21,6 +21,7 @@ import re
 import time
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 
 import pandas as pd
@@ -471,10 +472,8 @@ CRAWLERS: list[type[FundCompanyCrawler]] = [
 ]
 
 
-def _next_snapshot_path() -> Path:
-    existing = list(DATA_DIR.glob("fund_returns_*.xlsx"))
-    numbers = [int(m.group(1)) for p in existing if (m := re.search(r"fund_returns_(\d+)\.xlsx$", p.name))]
-    return DATA_DIR / f"fund_returns_{max(numbers, default=0) + 1}.xlsx"
+def _today_snapshot_path() -> Path:
+    return DATA_DIR / f"fund_returns_{date.today().isoformat()}.xlsx"
 
 
 def run() -> None:
@@ -506,7 +505,7 @@ def run() -> None:
     print(f"products.json에 url {len(all_matches)}건 반영")
 
     rows = [{"product_id": m.product_id, "url": m.url, **m.returns} for m in all_matches]
-    snapshot_path = _next_snapshot_path()
+    snapshot_path = _today_snapshot_path()
     pd.DataFrame(rows).to_excel(snapshot_path, index=False)
     print(f"단기 수익률 스냅샷 저장: {snapshot_path}")
 

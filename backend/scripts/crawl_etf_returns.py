@@ -4,15 +4,17 @@
 두 가지를 서로 다르게 저장함:
 - url(네이버 상세페이지 링크)은 한 번 확정되면 안 바뀌는 정보라 products.json에 직접
   덮어씀.
-- 단기 수익률은 시점마다 값이 달라지므로 덮어쓰지 않고, 실행할 때마다 번호가 붙는 새
-  스냅샷 파일(data/etf_returns_1.xlsx, _2.xlsx, ...)로 저장함. 정기적으로 이 스크립트를
-  다시 돌리면 최신 스냅샷이 하나씩 늘어나고, catalog/data.py는 그중 가장 최근 파일만
+- 단기 수익률은 시점마다 값이 달라지므로 덮어쓰지 않고, 실행한 날짜가 이름에 붙는
+  스냅샷 파일(data/etf_returns_2026-08-31.xlsx 식)로 저장함. 같은 날 다시 돌리면
+  그날 파일을 덮어씀(하루에 두 번 돌리는 건 "오늘 걸 다시 정확히 받는" 상황이지
+  별도 이력으로 남길 이유가 없음). catalog/data.py는 날짜가 가장 최근인 파일만
   읽어서 씀.
 """
 
 import json
 import re
 import time
+from datetime import date
 from pathlib import Path
 
 import pandas as pd
@@ -104,10 +106,8 @@ def fetch_period_returns(code: str) -> dict[str, float | None]:
     return result
 
 
-def _next_snapshot_path() -> Path:
-    existing = list(DATA_DIR.glob("etf_returns_*.xlsx"))
-    numbers = [int(m.group(1)) for p in existing if (m := re.search(r"etf_returns_(\d+)\.xlsx$", p.name))]
-    return DATA_DIR / f"etf_returns_{max(numbers, default=0) + 1}.xlsx"
+def _today_snapshot_path() -> Path:
+    return DATA_DIR / f"etf_returns_{date.today().isoformat()}.xlsx"
 
 
 def run() -> None:
@@ -138,7 +138,7 @@ def run() -> None:
         print(f"  수익률 수집 {i}/{len(code_map)}: {product_id}")
         time.sleep(REQUEST_DELAY_SEC)
 
-    snapshot_path = _next_snapshot_path()
+    snapshot_path = _today_snapshot_path()
     pd.DataFrame(rows).to_excel(snapshot_path, index=False)
     print(f"단기 수익률 스냅샷 저장: {snapshot_path}")
 

@@ -108,7 +108,7 @@ etf-advisor-agent/
 │   └── data/
 │       ├── products.json           # 변환된 전체 상품 구조화 데이터 (theme, ETF는 url 포함)
 │       ├── products/               # 상품별 Markdown 원본
-│       └── etf_returns_N.xlsx      # ETF 단기 수익률 스냅샷 (크롤링할 때마다 번호가 붙어 쌓임, git에 커밋하지 않음)
+│       └── etf_returns_YYYY-MM-DD.xlsx  # ETF 단기 수익률 스냅샷 (크롤링한 날짜별로 쌓임, git에 커밋하지 않음)
 │
 └── frontend/
     ├── .env.example            # VITE_API_BASE_URL 등
@@ -213,11 +213,12 @@ ollama pull bge-m3
 두 스크립트 모두:
 - url과 종목/펀드코드 매칭은 한 번 확정되면 안 바뀌는 정보라 `products.json`에 바로
   덮어씀.
-- 단기 수익률은 시점마다 값이 바뀌므로 덮어쓰지 않고, 실행할 때마다
-  `data/etf_returns_N.xlsx` / `data/fund_returns_N.xlsx`로 번호를 붙여 새로 쌓음
-  (product_id가 서로 안 겹쳐서 `catalog/data.py`가 두 소스의 최신 스냅샷을 합쳐서
-  읽음). 최신 값을 쓰려면 주기적으로 두 스크립트를 다시 실행하면 됨(재실행 시 FastAPI
-  서버도 재시작해야 새 스냅샷을 읽음 — `load_products()`가 캐시되어 있음).
+- 단기 수익률은 시점마다 값이 바뀌므로 덮어쓰지 않고, 실행한 날짜가 붙는
+  `data/etf_returns_YYYY-MM-DD.xlsx` / `data/fund_returns_YYYY-MM-DD.xlsx`로 쌓음
+  (같은 날 다시 돌리면 그날 파일은 덮어씀). product_id가 서로 안 겹쳐서
+  `catalog/data.py`가 두 소스의 가장 최근 날짜 스냅샷을 합쳐서 읽음. 최신 값을
+  쓰려면 주기적으로 두 스크립트를 다시 실행하면 됨(재실행 시 FastAPI 서버도
+  재시작해야 새 스냅샷을 읽음 — `load_products()`가 캐시되어 있음).
 
 ## 구조화 출력 (`POST /recommend`)
 

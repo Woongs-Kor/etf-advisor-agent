@@ -28,14 +28,18 @@ def _risk_grade_num(risk_grade: str) -> int | None:
 
 
 def _latest_snapshot(prefix: str) -> pd.DataFrame | None:
+    """이 접두어로 쌓인 스냅샷 중 파일명의 날짜(YYYY-MM-DD)가 가장 최근인 것을 읽음.
+
+    ISO 형식이라 문자열로 그대로 비교해도 날짜순 정렬과 일치함.
+    """
     snapshots = list(DATA_DIR.glob(f"{prefix}*.xlsx"))
     if not snapshots:
         return None
 
-    numbered = [(int(m.group(1)), p) for p in snapshots if (m := re.search(rf"{prefix}(\d+)\.xlsx$", p.name))]
-    if not numbered:
+    dated = [(m.group(1), p) for p in snapshots if (m := re.search(rf"{prefix}(\d{{4}}-\d{{2}}-\d{{2}})\.xlsx$", p.name))]
+    if not dated:
         return None
-    return pd.read_excel(max(numbered)[1])
+    return pd.read_excel(max(dated)[1])
 
 
 def _latest_short_term_returns() -> dict[str, dict[str, float | None]]:
