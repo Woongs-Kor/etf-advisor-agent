@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { RecommendSection } from './components/RecommendSection'
+import { Sidebar } from './components/Sidebar'
 import { ThemeProductsPage } from './components/ThemeProductsPage'
 import { Tile } from './components/Tile'
 import { Caption, FinePrint, HeroDisplay, Lead } from './components/Typography'
@@ -29,6 +30,13 @@ function App() {
     setSelectedTheme(theme)
   }
 
+  function handleSelectRecommend() {
+    if (selectedTheme) {
+      window.history.pushState({}, '', window.location.pathname)
+      setSelectedTheme(null)
+    }
+  }
+
   function handleBack() {
     if (selectedTheme) {
       window.history.back()
@@ -37,27 +45,36 @@ function App() {
 
   return (
     <div className="min-h-screen bg-canvas">
-      <header className="flex h-11 items-center justify-center bg-surface-black">
-        <span className="font-body text-[12px] tracking-[-0.12px] text-white">{SITE_NAME}</span>
-      </header>
-
       {selectedTheme ? (
-        <ThemeProductsPage theme={selectedTheme} onBack={handleBack} />
+        <div className="flex">
+          <Sidebar
+            onSelectTheme={handleSelectTheme}
+            onSelectRecommend={handleSelectRecommend}
+            className="sticky top-0 h-screen"
+          />
+          <div className="min-w-0 flex-1">
+            <ThemeProductsPage theme={selectedTheme} onBack={handleBack} />
+          </div>
+        </div>
       ) : (
         <>
-          <Tile tone="dark" className="text-center !py-24">
-            <HeroDisplay className="text-white">
-              투자성향에 맞는,
-              <br />
-              퇴직연금 ETF 안내
-            </HeroDisplay>
+          {/* 히어로는 사이드바와 나눠 갖지 않고 폭 전체를 씀 — 카테고리 사이드바는
+              히어로 "아래"부터 시작해서 본문 영역을 따라 쭉 내려감. */}
+          <Tile tone="dark" className="text-center !py-16">
+            <HeroDisplay className="whitespace-nowrap text-white">개인 맞춤형 ETF 추천</HeroDisplay>
             <Lead className="mx-auto mt-6 max-w-xl font-light text-body-muted">
-              광주은행 DC형 퇴직연금에서 편입 가능한 ETF/펀드 공시 정보를 검색해
-              투자성향에 맞는 상품을 안내합니다. 투자자문이 아닙니다.
+              광주은행 DC형 퇴직연금 ETF 상품 기반
             </Lead>
           </Tile>
 
-          <RecommendSection onSelectTheme={handleSelectTheme} />
+          <div className="flex">
+            <Sidebar onSelectTheme={handleSelectTheme} onSelectRecommend={handleSelectRecommend} />
+            <div className="min-w-0 flex-1 px-6 py-12">
+              <div className="mx-auto max-w-[900px]">
+                <RecommendSection />
+              </div>
+            </div>
+          </div>
         </>
       )}
 

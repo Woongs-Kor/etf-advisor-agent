@@ -1,15 +1,14 @@
 import { useEffect, useState } from 'react'
 import { fetchThemes } from '../api/client'
 import type { ThemeCount } from '../api/types'
-import { OptionChip } from './FormField'
 import { Caption } from './Typography'
 
 interface ThemeBrowserProps {
   onSelect: (theme: string) => void
 }
 
-// 개수 적은 테마는 백엔드가 이미 "기타" 하나로 합쳐서 내려줌 — 여기서는 그대로
-// 버튼만 그리면 됨.
+// 사이드바(다크 배경) 안에 들어가는 목록이라 버튼 박스 없이 글씨만으로 표시함 —
+// 상자형 버튼은 테마 개수(17개+기타)만큼 늘어나면 사이드바에서 너무 커 보임.
 export function ThemeBrowser({ onSelect }: ThemeBrowserProps) {
   const [themes, setThemes] = useState<ThemeCount[] | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -20,20 +19,26 @@ export function ThemeBrowser({ onSelect }: ThemeBrowserProps) {
       .catch((err) => setError(err instanceof Error ? err.message : '테마 목록을 불러오지 못했습니다.'))
   }, [])
 
-  return (
-    <div>
-      <span className="font-body text-[14px] font-semibold text-ink-muted-80">테마별로 찾기</span>
-      <Caption className="mt-1 text-ink-muted-48">관심 있는 테마를 누르면 ETF 목록을 바로 보여드려요.</Caption>
+  if (themes === null && !error) {
+    return <Caption className="text-body-muted">불러오는 중...</Caption>
+  }
+  if (error) {
+    return <Caption className="text-body-muted">{error}</Caption>
+  }
 
-      <div className="mt-3 flex flex-wrap gap-2">
-        {themes === null && !error && <Caption className="text-ink-muted-48">불러오는 중...</Caption>}
-        {error && <Caption className="text-ink-muted-48">{error}</Caption>}
-        {themes?.map((t) => (
-          <OptionChip key={t.theme} onClick={() => onSelect(t.theme)}>
-            {t.theme} <span className="text-ink-muted-48">{t.count}</span>
-          </OptionChip>
-        ))}
-      </div>
+  return (
+    <div className="flex flex-col">
+      {themes?.map((t) => (
+        <button
+          key={t.theme}
+          type="button"
+          onClick={() => onSelect(t.theme)}
+          className="flex items-center justify-between py-[5px] text-left font-body text-[13px] text-body-muted transition-colors hover:text-white"
+        >
+          <span>{t.theme}</span>
+          <span className="text-[11px]">{t.count}</span>
+        </button>
+      ))}
     </div>
   )
 }

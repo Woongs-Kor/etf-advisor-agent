@@ -5,16 +5,10 @@ import { PrimaryButton } from './Button'
 import { FieldWrapper, OptionChip, TextInput } from './FormField'
 import { HoldingsAccordion } from './HoldingsAccordion'
 import { computeMaxAbsReturn, resolveDisplayReturns, ReturnBarChart, SHORT_TERM_PERIODS } from './ReturnBarChart'
-import { ThemeBrowser } from './ThemeBrowser'
-import { Tile } from './Tile'
 import { BodyText, Caption, DisplayLg, Tagline } from './Typography'
 import { UtilityCard } from './UtilityCard'
 
 const RISK_PROFILES: RiskProfile[] = ['안정형', '안정추구형', '위험중립형', '적극투자형', '공격투자형']
-
-interface RecommendSectionProps {
-  onSelectTheme: (theme: string) => void
-}
 
 function buildMessage(riskProfile: RiskProfile | null, theme: string, purpose: string): string {
   const parts: string[] = []
@@ -25,7 +19,7 @@ function buildMessage(riskProfile: RiskProfile | null, theme: string, purpose: s
   return parts.join(', ')
 }
 
-export function RecommendSection({ onSelectTheme }: RecommendSectionProps) {
+export function RecommendSection() {
   const [riskProfile, setRiskProfile] = useState<RiskProfile | null>(null)
   const [theme, setTheme] = useState('')
   const [purpose, setPurpose] = useState('')
@@ -55,64 +49,60 @@ export function RecommendSection({ onSelectTheme }: RecommendSectionProps) {
   }
 
   return (
-    <Tile tone="parchment" className="!py-16">
+    <div>
       <DisplayLg>상황에 맞는 ETF를 찾아드려요</DisplayLg>
       <BodyText className="mt-3 text-ink-muted-80">
         투자성향과 관심 테마를 알려주시면 광주은행 DC형 퇴직연금에서 편입 가능한
         상품 중에서 찾아드립니다. 신용/투자 판정이 아닌 정보 제공용입니다.
       </BodyText>
 
-      <div className="mt-8 grid grid-cols-1 gap-10 lg:grid-cols-2">
-        <form onSubmit={handleSubmit} className="flex flex-col gap-6">
-          <FieldWrapper label="투자성향">
-            <div className="flex flex-wrap gap-2">
-              {RISK_PROFILES.map((profile) => (
-                <OptionChip
-                  key={profile}
-                  selected={riskProfile === profile}
-                  onClick={() => setRiskProfile(profile)}
-                >
-                  {profile}
-                </OptionChip>
-              ))}
-            </div>
-          </FieldWrapper>
-
-          <FieldWrapper label="관심 테마" hint="예: 반도체, 배당주, AI, 안정적인 채권형 등">
-            <TextInput
-              placeholder="반도체"
-              value={theme}
-              onChange={(e) => setTheme(e.target.value)}
-            />
-          </FieldWrapper>
-
-          <FieldWrapper label="투자 목적" hint="선택 사항, 예: 노후 대비, 단기 목돈 마련 등">
-            <TextInput
-              placeholder="노후 대비"
-              value={purpose}
-              onChange={(e) => setPurpose(e.target.value)}
-            />
-          </FieldWrapper>
-
-          <div>
-            <PrimaryButton type="submit" disabled={loading || !canSubmit}>
-              {loading ? '분석 중...' : 'ETF 추천받기'}
-            </PrimaryButton>
-            {loading && (
-              <Caption className="mt-2 text-ink-muted-48">
-                로컬 모델이 상품을 검색하고 있어요. CPU 환경에서는 30초~1분 정도 걸릴 수 있어요.
-              </Caption>
-            )}
-            {!canSubmit && (
-              <Caption className="mt-2 text-ink-muted-48">
-                투자성향 선택과 관심 테마 입력은 필수입니다.
-              </Caption>
-            )}
+      <form onSubmit={handleSubmit} className="mt-8 flex flex-col gap-6">
+        <FieldWrapper label="투자성향">
+          <div className="flex flex-wrap gap-2">
+            {RISK_PROFILES.map((profile) => (
+              <OptionChip
+                key={profile}
+                selected={riskProfile === profile}
+                onClick={() => setRiskProfile(profile)}
+              >
+                {profile}
+              </OptionChip>
+            ))}
           </div>
-        </form>
+        </FieldWrapper>
 
-        <ThemeBrowser onSelect={onSelectTheme} />
-      </div>
+        <FieldWrapper label="관심 테마" hint="예: 반도체, 배당주, AI, 안정적인 채권형 등">
+          <TextInput
+            placeholder="반도체"
+            value={theme}
+            onChange={(e) => setTheme(e.target.value)}
+          />
+        </FieldWrapper>
+
+        <FieldWrapper label="투자 목적" hint="선택 사항, 예: 노후 대비, 단기 목돈 마련 등">
+          <TextInput
+            placeholder="노후 대비"
+            value={purpose}
+            onChange={(e) => setPurpose(e.target.value)}
+          />
+        </FieldWrapper>
+
+        <div>
+          <PrimaryButton type="submit" disabled={loading || !canSubmit}>
+            {loading ? '분석 중...' : 'ETF 추천받기'}
+          </PrimaryButton>
+          {loading && (
+            <Caption className="mt-2 text-ink-muted-48">
+              로컬 모델이 상품을 검색하고 있어요. CPU 환경에서는 30초~1분 정도 걸릴 수 있어요.
+            </Caption>
+          )}
+          {!canSubmit && (
+            <Caption className="mt-2 text-ink-muted-48">
+              투자성향 선택과 관심 테마 입력은 필수입니다.
+            </Caption>
+          )}
+        </div>
+      </form>
 
       {error && (
         <div className="mt-6 rounded-lg border border-hairline bg-canvas p-4">
@@ -227,6 +217,6 @@ export function RecommendSection({ onSelectTheme }: RecommendSectionProps) {
           </p>
         </div>
       )}
-    </Tile>
+    </div>
   )
 }

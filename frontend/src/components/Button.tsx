@@ -2,21 +2,21 @@ import type { ButtonHTMLAttributes } from 'react'
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement>
 
-// {component.button-primary} — Action Blue 필 버튼. 시스템 전체에서 유일한 강조색.
+// {component.button-primary} — Action Blue 버튼(모서리만 둥근 사각형). 시스템 전체에서 유일한 강조색.
 export function PrimaryButton({ className = '', ...props }: ButtonProps) {
   return (
     <button
-      className={`font-body text-[17px] rounded-full bg-primary px-[22px] py-[11px] text-white transition-transform active:scale-95 hover:bg-primary-focus disabled:opacity-40 disabled:active:scale-100 ${className}`}
+      className={`font-body text-[17px] rounded-md bg-primary px-[22px] py-[11px] text-white transition-transform active:scale-95 hover:bg-primary-focus disabled:opacity-40 disabled:active:scale-100 ${className}`}
       {...props}
     />
   )
 }
 
-// {component.button-secondary-pill} — 고스트 필 버튼.
+// {component.button-secondary} — 고스트 사각 버튼.
 export function SecondaryButton({ className = '', ...props }: ButtonProps) {
   return (
     <button
-      className={`font-body text-[17px] rounded-full border border-primary px-[22px] py-[11px] text-primary transition-transform active:scale-95 ${className}`}
+      className={`font-body text-[17px] rounded-none border border-primary px-[22px] py-[11px] text-primary transition-transform active:scale-95 ${className}`}
       {...props}
     />
   )
@@ -26,7 +26,7 @@ export function SecondaryButton({ className = '', ...props }: ButtonProps) {
 export function UtilityButton({ className = '', ...props }: ButtonProps) {
   return (
     <button
-      className={`font-body text-[14px] rounded-sm bg-ink px-[15px] py-[8px] text-white transition-transform active:scale-95 ${className}`}
+      className={`font-body text-[14px] rounded-none bg-ink px-[15px] py-[8px] text-white transition-transform active:scale-95 ${className}`}
       {...props}
     />
   )

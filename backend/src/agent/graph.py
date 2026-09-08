@@ -21,6 +21,7 @@
    추천하는지"(reason)만 책임지게 함.
 """
 
+import difflib
 import re
 
 from langchain.agents import create_agent
@@ -88,21 +89,54 @@ def _build_name_to_id_map(tool_results: str) -> dict[str, str]:
     return {name.strip(): pid for pid, name in _TOOL_RESULT_HEADER_RE.findall(tool_results)}
 
 
+_BRACKET_NORMALIZE_RE = re.compile(r"[\[\]]")
+_WHITESPACE_RE = re.compile(r"\s")
+_DIGIT_RUN_RE = re.compile(r"\d{2,}")
+_FUZZY_MATCH_THRESHOLD = 0.8
+
+
+def _normalize_for_match(name: str) -> str:
+    # 모델이 대괄호/소괄호를 섞어 쓰는 경우가 있어([주식] vs (주식)) 비교할 때만 통일함.
+    name = _BRACKET_NORMALIZE_RE.sub(lambda m: "(" if m.group() == "[" else ")", name)
+    return _WHITESPACE_RE.sub("", name)
+
+
 def _resolve_product_id(product_name: str, name_to_id: dict[str, str]) -> str | None:
     """추출된 product_name으로 검색 결과의 id를 찾음.
 
-    질문에 "ETF"라는 단어가 없으면 모델이 최종 답변을 "삼성운용 - 삼성KODEX..."처럼
-    운용사명을 앞에 붙인 문장으로 쓰는 경우가 실측으로 확인되어, 정확히 일치하는
-    이름이 없으면 검색 결과 상품명이 뒤쪽에 그대로 붙어 있는지(접미사로 포함되는지)
-    한 번 더 확인함. 운용사명을 무작정 앞에서 잘라내는 방식은 안 씀 — 실제 상품명
-    안에 있는 클래스 코드("C-RPe" 등)에도 대시가 섞여 있어 잘못 잘릴 위험이 있음.
+    소형 모델이 최종 답변을 쓸 때 실제 상품명을 조금씩 다르게 옮겨 적는 경우가
+    실측으로 여럿 확인됨 — 운용사명을 앞에 붙이거나("삼성운용 - 삼성KODEX..."),
+    클래스 코드(종류C-P2e 등)를 빼먹거나, 괄호를 대괄호로 바꿔 쓰는 식. 세 단계로
+    매칭을 시도함:
+    1) 정확히 일치
+    2) 공백 제거 + 괄호 종류 통일 후 한쪽이 다른 쪽에 포함되는지(포함 관계, 최소
+       10자 이상만 인정 — 너무 짧은 조각이 우연히 겹치는 걸 방지)
+    3) 그래도 안 되면 difflib 유사도 — 단, TDF2050/2060처럼 숫자(연도 등) 하나만
+       다른 상품을 잘못 묶는 걸 막기 위해 두 자리 이상 숫자가 정확히 같은 후보만
+       봄(crawl_fund_returns.py의 FundCompanyCrawler.match()와 동일한 안전장치).
+    비슷한 이름의 다른 상품에 잘못된 id를 붙이는 것보다, 못 찾은 채로 두는 편이 낫음.
     """
     if product_name in name_to_id:
         return name_to_id[product_name]
+
+    target = _normalize_for_match(product_name)
+    target_digits = set(_DIGIT_RUN_RE.findall(target))
+
+    best_id, best_score = None, 0.0
     for name, pid in name_to_id.items():
-        if len(name) >= 10 and product_name.endswith(name):
-            return pid
-    return None
+        candidate = _normalize_for_match(name)
+        if len(candidate) < 10:
+            continue
+        if candidate in target or target in candidate:
+            return pid  # 포함 관계는 충분히 신뢰할 수 있어 바로 확정
+
+        if set(_DIGIT_RUN_RE.findall(candidate)) != target_digits:
+            continue
+        score = difflib.SequenceMatcher(None, candidate, target).ratio()
+        if score > best_score:
+            best_id, best_score = pid, score
+
+    return best_id if best_score >= _FUZZY_MATCH_THRESHOLD else None
 
 
 def _enrich_products_from_catalog(response: EtfRecommendationResponse, name_to_id: dict[str, str]) -> None:

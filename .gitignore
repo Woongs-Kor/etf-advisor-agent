@@ -1,3 +1,4 @@
+backend/.csv
 backend/.env
 backend/input.xlsx
 backend/data/*.xlsx

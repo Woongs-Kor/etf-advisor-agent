@@ -18,11 +18,11 @@ export function FieldWrapper({ label, hint, children }: FieldWrapperProps) {
 
 type InputProps = InputHTMLAttributes<HTMLInputElement>
 
-// {component.search-input} 그리드 — pill 라운딩, 44px 높이.
+// {component.search-input} 그리드 — 44px 높이, 모서리만 둥근 사각형.
 export function TextInput(props: InputProps) {
   return (
     <input
-      className="h-11 w-full rounded-full border border-hairline bg-canvas px-5 font-body text-[17px] text-ink outline-none focus:border-primary"
+      className="h-11 w-full rounded-md border border-hairline bg-canvas px-5 font-body text-[17px] text-ink outline-none focus:border-primary"
       {...props}
     />
   )
@@ -47,7 +47,7 @@ export function OptionChip({
   return (
     <button
       type="button"
-      className={`rounded-full px-4 py-3 font-body text-[14px] transition-colors ${
+      className={`rounded-md px-4 py-3 font-body text-[14px] transition-colors ${
         selected
           ? 'border-2 border-primary-focus bg-canvas text-ink'
           : 'border border-hairline bg-canvas text-ink-muted-80'
