@@ -1,0 +1,10 @@
+﻿config,chunk_size,chunk_overlap,query_template,top_k,n_queries,mean_precision_at_k,hit_rate,hit_rate_ci_lo,hit_rate_ci_hi,mrr
+baseline,2000,200,{risk_profile} {theme} 테마,10,18,0.6389,0.8889,0.672,0.969,0.8444
+theme_only_query,2000,200,{theme},10,18,0.8,0.9444,0.7424,0.9901,0.9167
+theme_phrase_query,2000,200,{theme} 관련 상품 추천해줘,10,18,0.7944,0.9444,0.7424,0.9901,0.9444
+top_k_5,2000,200,{risk_profile} {theme} 테마,5,18,0.7222,0.8889,0.672,0.969,0.8444
+top_k_20,2000,200,{risk_profile} {theme} 테마,20,18,0.4694,0.8889,0.672,0.969,0.8444
+chunk_100,100,10,{risk_profile} {theme} 테마,10,18,0.8722,1.0,0.8241,1.0,0.9107
+chunk_200,200,20,{risk_profile} {theme} 테마,10,18,0.6889,0.9444,0.7424,0.9901,0.8681
+chunk_500,500,50,{risk_profile} {theme} 테마,10,18,0.6389,0.8889,0.672,0.969,0.8444
+chunk_1000,1000,100,{risk_profile} {theme} 테마,10,18,0.6389,0.8889,0.672,0.969,0.8444

@@ -14,10 +14,15 @@ COLLECTION_NAME = "gwangju_etf_products"
 
 FRONTMATTER_RE = re.compile(r"^---\n(.*?)\n---\n\n(.*)$", re.DOTALL)
 
-# ETF 상품 문서는 짧아(공시 요약 수준) 대부분 청크가 1개로 끝나지만, 상품 설명이
-# 길어지거나 상세페이지 원문이 추가될 경우를 대비해 청킹 단계는 그대로 둠.
-CHUNK_SIZE = 2000
-CHUNK_OVERLAP = 200
+# 실측(experiments/run.py 청크 크기 스윕) 결과, 상품 문서를 통째로(2000자) 쓰는
+# 것보다 훨씬 잘게(100자) 쪼갤 때 테마 검색 정확도가 크게 올라감(Precision@10
+# 0.639→0.872, Hit Rate 0.889→1.000) — "테마: 반도체"처럼 핵심 필드 한 줄이
+# 거의 독립된 청크가 되면서 매칭이 훨씬 날카로워짐. 대신 검색 결과로 잘게 쪼개진
+# 조각 하나만 보여주면 보수·수익률 같은 다른 정보가 함께 안 딸려오므로, 실제
+# LLM에게 보여줄 때는 read_full_content()로 원본 상품 문서 전체를 다시 불러옴
+# (검색은 잘게, 표시는 통째로 — parent document retrieval 패턴. tools.py 참고).
+CHUNK_SIZE = 100
+CHUNK_OVERLAP = 10
 
 _splitter = RecursiveCharacterTextSplitter(chunk_size=CHUNK_SIZE, chunk_overlap=CHUNK_OVERLAP)
 
@@ -55,6 +60,13 @@ def load_markdown_documents(data_dir: Path = PRODUCTS_MD_DIR) -> list[Document]:
     """data/products/*.md 전체를 Document 리스트로 로드함."""
     paths = sorted(data_dir.glob("**/*.md"))
     return [_parse_markdown_file(p) for p in paths]
+
+
+def read_full_content(source_path: str) -> str:
+    """청크(조각)의 source_path로 원본 상품 문서 전체(프론트매터 제외 본문)를
+    다시 읽어옴 — 검색은 잘게 쪼갠 청크로 하되, LLM에게 보여줄 땐 그 청크가
+    속한 상품의 전체 내용(보수·수익률 등 포함)을 보여주기 위함."""
+    return _parse_markdown_file(Path(source_path)).page_content
 
 
 def chunk_documents(documents: list[Document]) -> list[Document]:
