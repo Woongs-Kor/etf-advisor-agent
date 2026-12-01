@@ -58,6 +58,18 @@ class RecommendRequest(BaseModel):
         ),
         examples=["공격투자형이고 반도체 테마 ETF에 투자하고 싶어요"],
     )
+    risk_profile: str | None = Field(
+        default=None,
+        description="폼에서 선택한 투자성향(구조화 값). message 자유 텍스트보다 이 값을 우선 사용함",
+    )
+    investment_period: str | None = Field(
+        default=None,
+        description=(
+            "폼에서 선택한 투자 기간. 키: 1w/1m/3m/6m/1y/3y/5y/7y/10y. "
+            "지정하면 이 기간 수익률 순으로 정렬함(상장 기간이 짧아 데이터가 없으면 "
+            "구할 수 있는 가장 긴 기간으로 대체)"
+        ),
+    )
 
 
 @app.get("/health")
@@ -69,7 +81,12 @@ def health() -> dict:
 def recommend(request: RecommendRequest) -> EtfRecommendationResponse:
     """투자성향/관심 테마를 입력받아 구조화된 ETF/펀드 추천 결과를 반환함."""
     agent = _state["agent"]
-    return ask(agent, request.message)
+    return ask(
+        agent,
+        request.message,
+        risk_profile_hint=request.risk_profile,
+        investment_period=request.investment_period,
+    )
 
 
 @app.get("/lookup", response_model=LookupResponse)

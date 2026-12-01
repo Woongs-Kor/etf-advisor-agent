@@ -49,4 +49,17 @@ def search_etf_products(query: str, k: int = 5) -> str:
     return "\n\n---\n\n".join(formatted)
 
 
-TOOLS = [search_etf_products]
+@tool
+def request_clarification(missing_info: str) -> str:
+    """검색 결과가 없거나(search_etf_products가 "검색된 상품이 없습니다"를 반환) 질문이
+    너무 막연해 적절한 검색어를 만들기 어려울 때, 다시 검색을 시도하는 대신 호출한다.
+    missing_info에는 사용자에게 구체적으로 되물어야 할 정보를 담는다.
+    예: missing_info="관심 있는 투자 테마(예: 반도체, 배당주, AI)"
+    """
+    return (
+        f"[안내] 지금 정보만으로는 적절한 상품을 찾기 어렵다. 사용자에게 다음을 "
+        f"구체적으로 되묻는 답변을 작성하라(상품을 임의로 추천하지 말 것): {missing_info}"
+    )
+
+
+TOOLS = [search_etf_products, request_clarification]

@@ -3,6 +3,7 @@
 
 export type ReturnPeriod = '1y' | '3y' | '5y' | '7y' | '10y'
 export type ShortTermReturnPeriod = '1w' | '1m' | '3m' | '6m' | '1y'
+export type InvestmentPeriod = ShortTermReturnPeriod | ReturnPeriod
 
 export interface RecommendedEtf {
   product_id: string | null
@@ -16,6 +17,8 @@ export interface RecommendedEtf {
   short_term_return_pct: Partial<Record<ShortTermReturnPeriod, number | null>>
   url: string | null
   reason: string
+  investment_period_used: InvestmentPeriod | null
+  investment_period_return_pct: number | null
 }
 
 export interface NewsItem {

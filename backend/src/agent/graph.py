@@ -31,8 +31,9 @@ from pydantic import BaseModel, Field
 from src.agent.llm import get_chat_model
 from src.agent.prompts import SYSTEM_PROMPT
 from src.agent.schemas import EtfRecommendationResponse
+from src.agent.telemetry import log_query
 from src.agent.tools import TOOLS
-from src.catalog.data import get_by_id
+from src.catalog.data import RISK_PROFILE_GRADE_RANGES, get_by_id, resolve_period_return, risk_grade_num
 from src.news.service import search_news_safe
 
 PRODUCTS_EXTRACTION_PROMPT = (
@@ -162,6 +163,35 @@ def _enrich_products_from_catalog(response: EtfRecommendationResponse, name_to_i
         product.url = catalog_entry.get("url")
 
 
+def _apply_profile_filter_and_sort(
+    products: list, risk_profile: str | None, investment_period: str | None
+) -> list:
+    """위험성향에 맞는 위험등급만 남기고, 요청한 투자 기간의 수익률 순으로 정렬함.
+
+    둘 다 결정론적으로 처리함 — 벡터 검색(의미 매칭)은 "테마에 맞는가"만 책임지고,
+    "위험성향에 맞는가"·"원하는 기간에 수익이 좋은가"는 LLM/임베딩의 판단에 맡기지
+    않음(둘 다 신뢰할 수 없다고 이미 실측으로 확인됨).
+    """
+    if risk_profile in RISK_PROFILE_GRADE_RANGES:
+        lo, hi = RISK_PROFILE_GRADE_RANGES[risk_profile]
+        matched = [p for p in products if (g := risk_grade_num(p.risk_grade)) is not None and lo <= g <= hi]
+        # 맞는 게 하나도 없으면 필터링을 포기하고 원래 후보를 그대로 씀 —
+        # 빈 결과보다는 위험등급이 안 맞더라도 뭔가 보여주는 게 나음.
+        if matched:
+            products = matched
+
+    if not investment_period:
+        return products
+
+    def _sort_key(p) -> float:
+        value, used_period = resolve_period_return(p.annual_return_pct, p.short_term_return_pct, investment_period)
+        p.investment_period_used = used_period
+        p.investment_period_return_pct = value
+        return value if value is not None else float("-inf")
+
+    return sorted(products, key=_sort_key, reverse=True)
+
+
 _FALLBACK_FOLLOW_UP = (
     "질문이 너무 포괄적이면 답변 생성이 불안정할 수 있습니다. 투자성향(안정형/안정추구형/"
     "위험중립형/적극투자형/공격투자형 중 하나), 관심 테마·투자 목적을 조금 더 "
@@ -169,13 +199,32 @@ _FALLBACK_FOLLOW_UP = (
 )
 
 
-def ask(agent, message: str) -> EtfRecommendationResponse:
+def _find_clarification_request(messages: list) -> str | None:
+    """이번 대화에서 에이전트가 request_clarification 도구를 호출했는지 확인하고,
+    호출했다면 그때 넘긴 missing_info를 그대로 반환함(로깅 및 follow_up_question용)."""
+    for m in messages:
+        for call in getattr(m, "tool_calls", None) or []:
+            if call.get("name") == "request_clarification":
+                return call.get("args", {}).get("missing_info")
+    return None
+
+
+def ask(
+    agent,
+    message: str,
+    risk_profile_hint: str | None = None,
+    investment_period: str | None = None,
+) -> EtfRecommendationResponse:
     """에이전트로 답변을 생성한 뒤, 별도 호출들로 구조화된 추천 결과를 추출함.
 
     질문이 모호하면(예: "ETF 추천해줘") 소형 모델이 답변을 반복 생성하며 폭주해,
     뒤이은 구조화 추출이 거대한 텍스트를 처리하다 실패하는 경우가 실측으로
     확인됨. num_predict로 1차 방어하고, 그래도 파싱이 실패하면 예외로 죽는
     대신 정보를 더 구체적으로 요청하는 안전한 응답으로 대체함.
+
+    risk_profile_hint/investment_period는 프론트엔드 폼에서 이미 구조화된 값으로
+    받은 것 — message 자유 텍스트에서 LLM이 다시 추출하게 시키지 않고 그대로 씀
+    (위험등급 필터링·기간별 정렬에 씀. 벡터 검색/설명 생성 자체는 그대로 message로 함).
     """
     result = agent.invoke({"messages": [{"role": "user", "content": message}]})
     messages = result["messages"]
@@ -183,20 +232,36 @@ def ask(agent, message: str) -> EtfRecommendationResponse:
     answer_text = messages[-1].content
     tool_results = "\n\n".join(m.content for m in messages if isinstance(m, ToolMessage))
 
+    # request_clarification 호출 여부를 여기서 먼저 확인함 — 이후 추출이 실패하든
+    # 말든 항상 로그를 남겨야 "명확화 요청 비율"을 정확히 집계할 수 있음.
+    missing_info = _find_clarification_request(messages)
+    log_query(message, clarification_requested=missing_info is not None, missing_info=missing_info)
+
     try:
         extractor = get_chat_model(temperature=0).with_structured_output(EtfRecommendationResponse)
         response = extractor.invoke(PRODUCTS_EXTRACTION_PROMPT.format(answer=answer_text))
     except Exception:
-        return EtfRecommendationResponse(products=[], follow_up_question=_FALLBACK_FOLLOW_UP)
+        follow_up = f"{missing_info}을(를) 조금 더 구체적으로 말씀해 주세요." if missing_info else _FALLBACK_FOLLOW_UP
+        return EtfRecommendationResponse(products=[], follow_up_question=follow_up)
 
-    try:
-        risk_extractor = get_chat_model(temperature=0).with_structured_output(_RiskProfile)
-        risk_result = risk_extractor.invoke(RISK_PROFILE_PROMPT.format(message=message))
-        response.risk_profile = risk_result.risk_profile
-    except Exception:
-        pass  # risk_profile은 부가 정보라, 실패해도 전체 응답을 막지 않음.
+    if risk_profile_hint:
+        response.risk_profile = risk_profile_hint  # 프론트엔드가 이미 알려준 값이 LLM 추출보다 확실함.
+    else:
+        try:
+            risk_extractor = get_chat_model(temperature=0).with_structured_output(_RiskProfile)
+            risk_result = risk_extractor.invoke(RISK_PROFILE_PROMPT.format(message=message))
+            response.risk_profile = risk_result.risk_profile
+        except Exception:
+            pass  # risk_profile은 부가 정보라, 실패해도 전체 응답을 막지 않음.
 
     _enrich_products_from_catalog(response, _build_name_to_id_map(tool_results))
+    response.products = _apply_profile_filter_and_sort(response.products, response.risk_profile, investment_period)
+
+    # request_clarification이 호출됐으면, 추출된 자유 텍스트보다 이 신호를 우선함
+    # (도구 호출은 인자가 그대로 남아 확실하지만, 자유 텍스트 추출은 놓칠 수 있음).
+    if missing_info:
+        response.products = []
+        response.follow_up_question = f"{missing_info}을(를) 조금 더 구체적으로 말씀해 주세요."
 
     # 뉴스는 추천 판단에 반영되지 않는 참고 정보라, 실패해도 전체 응답을 막지 않음
     # (search_news_safe 자체도 API 키 미설정/호출 실패 시 빈 리스트를 반환하도록 방어되어 있음).

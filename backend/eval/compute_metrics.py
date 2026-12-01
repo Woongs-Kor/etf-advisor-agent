@@ -12,12 +12,20 @@ Recall@k는 안 씀 — top-k(pool) 밖의 관련 상품은 애초에 사람이 
 Hit Rate는 질의 단위 이항(성공/실패) 지표라, 전체 평균에 대해 Wilson 신뢰구간도
 같이 계산함 — 질의 수(18개)가 많지 않아 정규근사보다 안정적임.
 
+Precision@k와 MRR은 이항(성공/실패)이 아니라 0~1 사이 여러 값을 갖는 지표라
+Wilson 공식을 그대로 쓸 수 없음 — 대신 부트스트랩(재표집)으로 신뢰구간을 냄:
+질의 18개를 복원추출로 다시 뽑아 평균을 계산하는 걸 수천 번 반복해서 나오는
+분포의 2.5~97.5 백분위 구간을 신뢰구간으로 씀. 분포 모양을 가정하지 않아도
+되는 게 장점이지만, n=18이라는 표본 자체가 작다는 한계는 그대로 반영됨(구간이
+넓게 나올 수 있음).
+
 사용법:
     python -m eval.compute_metrics
 """
 
 import csv
 import math
+import random
 from collections import defaultdict
 from pathlib import Path
 
@@ -42,6 +50,31 @@ def wilson_ci(successes: int, n: int, z: float = 1.96) -> tuple[float, float]:
     center = phat + z**2 / (2 * n)
     margin = z * math.sqrt(phat * (1 - phat) / n + z**2 / (4 * n**2))
     return ((center - margin) / denom, (center + margin) / denom)
+
+
+def bootstrap_ci(
+    values: list[float], n_iterations: int = 10000, ci: float = 0.95, seed: int = 42
+) -> tuple[float, float]:
+    """단순 평균(mean)의 부트스트랩 신뢰구간.
+
+    values(질의별 지표 값)에서 같은 개수만큼 복원추출을 n_iterations번 반복해
+    매번 평균을 계산하고, 그 평균들의 분포에서 하위/상위 백분위를 잘라 신뢰구간으로
+    씀(percentile method). seed를 고정해 재실행해도 같은 결과가 나오게 함.
+    """
+    n = len(values)
+    if n == 0:
+        return (0.0, 0.0)
+
+    rng = random.Random(seed)
+    means = []
+    for _ in range(n_iterations):
+        resample = [values[rng.randrange(n)] for _ in range(n)]
+        means.append(sum(resample) / n)
+    means.sort()
+
+    lo_idx = int((1 - ci) / 2 * n_iterations)
+    hi_idx = int((1 + ci) / 2 * n_iterations) - 1
+    return (means[lo_idx], means[hi_idx])
 
 
 def compute() -> None:
@@ -79,11 +112,18 @@ def compute() -> None:
         )
 
     n = len(per_query)
-    mean_precision = sum(q["precision_at_k"] for q in per_query) / n
+    precisions = [q["precision_at_k"] for q in per_query]
+    reciprocal_ranks = [q["reciprocal_rank"] for q in per_query]
+
+    mean_precision = sum(precisions) / n
+    precision_lo, precision_hi = bootstrap_ci(precisions)
+
     hits = sum(1 for q in per_query if q["hit"])
     hit_rate = hits / n
     hit_lo, hit_hi = wilson_ci(hits, n)
-    mean_rr = sum(q["reciprocal_rank"] for q in per_query) / n
+
+    mean_rr = sum(reciprocal_ranks) / n
+    rr_lo, rr_hi = bootstrap_ci(reciprocal_ranks)
 
     print("=== 테마별 결과 ===")
     print(f"{'테마':<24} {'Precision@k':>12} {'Hit':>5} {'RR':>6}")
@@ -92,9 +132,9 @@ def compute() -> None:
 
     print("\n=== 전체 요약 ===")
     print(f"질의 수: {n}")
-    print(f"평균 Precision@k: {mean_precision:.3f}")
+    print(f"평균 Precision@k: {mean_precision:.3f}, 95% CI [{precision_lo:.3f}, {precision_hi:.3f}] (부트스트랩)")
     print(f"Hit Rate@k: {hit_rate:.3f} ({hits}/{n}), 95% CI [{hit_lo:.3f}, {hit_hi:.3f}] (Wilson)")
-    print(f"MRR: {mean_rr:.3f}")
+    print(f"MRR: {mean_rr:.3f}, 95% CI [{rr_lo:.3f}, {rr_hi:.3f}] (부트스트랩)")
 
     with REPORT_CSV.open("w", newline="", encoding="utf-8-sig") as f:
         writer = csv.DictWriter(f, fieldnames=["query_id", "theme", "precision_at_k", "hit", "reciprocal_rank"])

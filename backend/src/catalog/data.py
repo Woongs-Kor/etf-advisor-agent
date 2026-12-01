@@ -21,7 +21,50 @@ _SHORT_TERM_PERIODS = ["1w", "1m", "3m", "6m", "1y"]
 _SNAPSHOT_PREFIXES = ["etf_returns_", "fund_returns_"]
 
 
-def _risk_grade_num(risk_grade: str) -> int | None:
+# 투자성향별로 우선 검토할 위험등급 범위(포함). 숫자가 작을수록 고위험.
+# 시스템 프롬프트(agent/prompts.py)에 안내문으로만 있던 걸 실제 필터링 로직으로 씀.
+RISK_PROFILE_GRADE_RANGES: dict[str, tuple[int, int]] = {
+    "안정형": (5, 6),
+    "안정추구형": (4, 5),
+    "위험중립형": (3, 4),
+    "적극투자형": (2, 3),
+    "공격투자형": (1, 2),
+}
+
+# 긴 기간(annual_return_pct)부터 짧은 기간(short_term_return_pct)까지 순서대로 나열.
+# 요청한 기간 데이터가 없으면(상장·설정한 지 얼마 안 된 상품) 이 순서대로 내려가며
+# 구할 수 있는 가장 긴 기간의 값으로 대체함.
+PERIOD_FALLBACK_CHAIN: list[tuple[str, str]] = [
+    ("10y", "annual"),
+    ("7y", "annual"),
+    ("5y", "annual"),
+    ("3y", "annual"),
+    ("1y", "annual"),
+    ("6m", "short"),
+    ("3m", "short"),
+    ("1m", "short"),
+    ("1w", "short"),
+]
+
+
+def resolve_period_return(
+    annual_return_pct: dict, short_term_return_pct: dict, requested_period: str
+) -> tuple[float | None, str | None]:
+    """요청한 기간의 수익률을 찾되, 없으면 그보다 짧은 기간 중 구할 수 있는 가장
+    긴 것으로 대체함. (실제 사용된 값, 실제 사용된 기간)을 반환하며, 아무 기간도
+    없으면 (None, None)."""
+    keys = [k for k, _ in PERIOD_FALLBACK_CHAIN]
+    if requested_period not in keys:
+        return None, None
+
+    for period, source in PERIOD_FALLBACK_CHAIN[keys.index(requested_period) :]:
+        value = (annual_return_pct if source == "annual" else short_term_return_pct).get(period)
+        if value is not None:
+            return value, period
+    return None, None
+
+
+def risk_grade_num(risk_grade: str | None) -> int | None:
     """'2등급' -> 2. 숫자가 작을수록 고위험, 클수록 안전."""
     match = re.search(r"\d+", risk_grade or "")
     return int(match.group()) if match else None
@@ -65,7 +108,7 @@ def load_products() -> list[dict]:
     products = json.loads(PRODUCTS_JSON.read_text(encoding="utf-8"))
     short_term_returns = _latest_short_term_returns()
     for p in products:
-        p["risk_grade_num"] = _risk_grade_num(p["risk_grade"])
+        p["risk_grade_num"] = risk_grade_num(p["risk_grade"])
         p.setdefault("url", None)
         p["short_term_return_pct"] = short_term_returns.get(p["id"], {})
     return products

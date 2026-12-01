@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { recommendEtf } from '../api/client'
-import type { EtfRecommendationResponse, RiskProfile } from '../api/types'
+import type { EtfRecommendationResponse, InvestmentPeriod, RiskProfile } from '../api/types'
 import { PrimaryButton } from './Button'
 import { FieldWrapper, OptionChip, TextInput } from './FormField'
 import { HoldingsAccordion } from './HoldingsAccordion'
@@ -9,6 +9,19 @@ import { BodyText, Caption, DisplayLg, Tagline } from './Typography'
 import { UtilityCard } from './UtilityCard'
 
 const RISK_PROFILES: RiskProfile[] = ['안정형', '안정추구형', '위험중립형', '적극투자형', '공격투자형']
+
+const INVESTMENT_PERIODS: { key: InvestmentPeriod; label: string }[] = [
+  { key: '1y', label: '1년' },
+  { key: '3y', label: '3년' },
+  { key: '5y', label: '5년' },
+  { key: '7y', label: '7년' },
+  { key: '10y', label: '10년' },
+]
+
+const PERIOD_LABELS: Record<string, string> = {
+  '1w': '1주', '1m': '1개월', '3m': '3개월', '6m': '6개월',
+  '1y': '1년', '3y': '3년', '5y': '5년', '7y': '7년', '10y': '10년',
+}
 
 function buildMessage(riskProfile: RiskProfile | null, theme: string, purpose: string): string {
   const parts: string[] = []
@@ -23,6 +36,7 @@ export function RecommendSection() {
   const [riskProfile, setRiskProfile] = useState<RiskProfile | null>(null)
   const [theme, setTheme] = useState('')
   const [purpose, setPurpose] = useState('')
+  const [investmentPeriod, setInvestmentPeriod] = useState<InvestmentPeriod | null>(null)
 
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -39,7 +53,7 @@ export function RecommendSection() {
     setResult(null)
     try {
       const message = buildMessage(riskProfile, theme, purpose)
-      const res = await recommendEtf(message)
+      const res = await recommendEtf(message, riskProfile, investmentPeriod)
       setResult(res)
     } catch (err) {
       setError(err instanceof Error ? err.message : '알 수 없는 오류가 발생했습니다.')
@@ -85,6 +99,20 @@ export function RecommendSection() {
             value={purpose}
             onChange={(e) => setPurpose(e.target.value)}
           />
+        </FieldWrapper>
+
+        <FieldWrapper label="투자 기간" hint="선택 사항, 이 기간 수익률이 좋은 순으로 정렬해드려요">
+          <div className="flex flex-wrap gap-2">
+            {INVESTMENT_PERIODS.map(({ key, label }) => (
+              <OptionChip
+                key={key}
+                selected={investmentPeriod === key}
+                onClick={() => setInvestmentPeriod(investmentPeriod === key ? null : key)}
+              >
+                {label}
+              </OptionChip>
+            ))}
+          </div>
         </FieldWrapper>
 
         <div>
@@ -153,6 +181,22 @@ export function RecommendSection() {
                               {product.total_fee_pct ?? '-'}
                             </dd>
                           </div>
+                          {product.investment_period_used && (
+                            <div className="flex gap-2">
+                              <dt className="w-16 shrink-0 font-body text-[14px] text-ink-muted-48">
+                                {investmentPeriod && product.investment_period_used !== investmentPeriod
+                                  ? `${PERIOD_LABELS[investmentPeriod] ?? investmentPeriod} 대신`
+                                  : '기준 수익률'}
+                              </dt>
+                              <dd className="font-body text-[14px] text-ink-muted-80">
+                                {PERIOD_LABELS[product.investment_period_used] ?? product.investment_period_used}{' '}
+                                {product.investment_period_return_pct?.toFixed(2)}%
+                                {investmentPeriod && product.investment_period_used !== investmentPeriod && (
+                                  <span className="text-ink-muted-48"> (상장 기간이 짧아 대체됨)</span>
+                                )}
+                              </dd>
+                            </div>
+                          )}
                         </dl>
                         <Caption className="mt-3 grow text-ink-muted-80">{product.reason}</Caption>
                       </UtilityCard>

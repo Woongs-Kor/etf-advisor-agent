@@ -28,6 +28,17 @@ class RecommendedEtf(BaseModel):
         default=None, description="상품 상세 정보 페이지 링크. 아직 크롤링이 안 된 상품은 null. product_id 확정 후 카탈로그 원본으로 채워짐"
     )
     reason: str = Field(description="이 사용자의 투자성향·목적에 이 상품을 추천하는 이유")
+    investment_period_used: str | None = Field(
+        default=None,
+        description=(
+            "사용자가 요청한 투자 기간으로 정렬할 때 실제로 사용된 기간. 요청한 기간의 데이터가 "
+            "없으면(상장·설정한 지 얼마 안 됨) 구할 수 있는 가장 긴 기간으로 대체되며, 이때 "
+            "요청 기간과 다를 수 있음. 투자 기간을 지정하지 않았으면 null"
+        ),
+    )
+    investment_period_return_pct: float | None = Field(
+        default=None, description="investment_period_used 기준 수익률(%). 대체된 경우 그 기간의 값"
+    )
 
 
 class EtfRecommendationResponse(BaseModel):
