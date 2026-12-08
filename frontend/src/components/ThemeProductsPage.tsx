@@ -4,8 +4,7 @@ import type { ThemeProduct } from '../api/types'
 import { SecondaryButton } from './Button'
 import { HoldingsAccordion } from './HoldingsAccordion'
 import { computeMaxAbsReturn, resolveDisplayReturns, ReturnBarChart, SHORT_TERM_PERIODS } from './ReturnBarChart'
-import { Tile } from './Tile'
-import { BodyText, Caption, DisplayLg, Tagline } from './Typography'
+import { BodyText, Caption, Tagline } from './Typography'
 import { UtilityCard } from './UtilityCard'
 
 interface ThemeProductsPageProps {
@@ -82,16 +81,13 @@ export function ThemeProductsPage({ theme, onBack }: ThemeProductsPageProps) {
   const maxAbsReturn = products ? computeMaxAbsReturn(products.map((p) => resolveDisplayReturns(p).returns)) : 1
 
   return (
-    <Tile tone="parchment" className="!py-16">
-      <SecondaryButton onClick={onBack}>← 처음으로</SecondaryButton>
+    <section className="workspace-panel theme-products" aria-labelledby="theme-products-title">
+      <div className="panel-heading">
+        <h2 id="theme-products-title">상품 목록</h2>
+        <SecondaryButton onClick={onBack}>← ETF 추천</SecondaryButton>
+      </div>
 
-      <DisplayLg className="mt-6">{theme} 테마 ETF</DisplayLg>
-      <BodyText className="mt-3 text-ink-muted-80">
-        광주은행 DC형 퇴직연금에서 편입 가능한 {theme} 테마 ETF 목록입니다. 투자자문이 아닌 정보
-        제공용입니다.
-      </BodyText>
-
-      <div className="mt-10">
+      <div className="panel-content">
         {products === null && !error && <BodyText className="text-ink-muted-48">불러오는 중...</BodyText>}
         {error && <BodyText className="text-ink-muted-48">{error}</BodyText>}
         {products !== null && products.length === 0 && (
@@ -111,6 +107,6 @@ export function ThemeProductsPage({ theme, onBack }: ThemeProductsPageProps) {
           </div>
         ))}
       </div>
-    </Tile>
+    </section>
   )
 }

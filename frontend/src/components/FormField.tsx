@@ -22,7 +22,7 @@ type InputProps = InputHTMLAttributes<HTMLInputElement>
 export function TextInput(props: InputProps) {
   return (
     <input
-      className="h-11 w-full rounded-md border border-hairline bg-canvas px-5 font-body text-[17px] text-ink outline-none focus:border-primary"
+      className="h-11 w-full rounded-md border border-hairline bg-surface-pearl px-3 font-body text-[15px] text-ink focus:border-primary"
       {...props}
     />
   )
@@ -33,7 +33,7 @@ type TextareaProps = TextareaHTMLAttributes<HTMLTextAreaElement>
 export function Textarea(props: TextareaProps) {
   return (
     <textarea
-      className="w-full rounded-lg border border-hairline bg-canvas px-5 py-4 font-body text-[17px] text-ink outline-none focus:border-primary"
+      className="w-full rounded-lg border border-hairline bg-canvas px-5 py-4 font-body text-[17px] text-ink focus:border-primary"
       {...props}
     />
   )
@@ -47,10 +47,11 @@ export function OptionChip({
   return (
     <button
       type="button"
-      className={`rounded-md px-4 py-3 font-body text-[14px] transition-colors ${
+      aria-pressed={selected}
+      className={`rounded-sm border px-3 py-2 font-body text-[13px] font-medium transition-colors ${
         selected
-          ? 'border-2 border-primary-focus bg-canvas text-ink'
-          : 'border border-hairline bg-canvas text-ink-muted-80'
+          ? 'border-primary bg-blue-50 text-primary'
+          : 'border-hairline bg-white text-ink-muted-80 hover:border-primary'
       }`}
       {...props}
     />

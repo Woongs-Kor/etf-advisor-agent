@@ -6,7 +6,7 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement>
 export function PrimaryButton({ className = '', ...props }: ButtonProps) {
   return (
     <button
-      className={`font-body text-[17px] rounded-md bg-primary px-[22px] py-[11px] text-white transition-transform active:scale-95 hover:bg-primary-focus disabled:opacity-40 disabled:active:scale-100 ${className}`}
+      className={`font-body text-[14px] font-bold rounded-md bg-primary px-[22px] py-[11px] text-white transition-transform active:scale-95 hover:bg-primary-focus disabled:opacity-40 disabled:active:scale-100 ${className}`}
       {...props}
     />
   )
@@ -16,7 +16,7 @@ export function PrimaryButton({ className = '', ...props }: ButtonProps) {
 export function SecondaryButton({ className = '', ...props }: ButtonProps) {
   return (
     <button
-      className={`font-body text-[17px] rounded-none border border-primary px-[22px] py-[11px] text-primary transition-transform active:scale-95 ${className}`}
+      className={`font-body text-[13px] font-semibold rounded-sm border border-hairline px-3 py-2 text-primary hover:bg-blue-50 transition-transform active:scale-95 ${className}`}
       {...props}
     />
   )
